@@ -16,6 +16,10 @@ COLOR_RANGES = {
 ROI_X, ROI_Y, ROI_W, ROI_H = 215, 100, 140, 280
 MIN_CONTOUR_AREA = 500
 
+def is_inside_roi(cX, cY):
+    """True jika titik (koordinat global) berada di dalam batas ROI."""
+    return ROI_X <= cX <= ROI_X + ROI_W and ROI_Y <= cY <= ROI_Y + ROI_H
+
 def setup_camera(fps=30, width=640, height=480):
     """Inisialisasi VideoCapture dengan parameter standar yang dipakai kedua mode."""
     cap = cv2.VideoCapture(0)  # Sesuaikan indeks kamera Anda (0, 1, atau 2)
@@ -64,19 +68,15 @@ def detect_largest_object(hsv, ranges, min_area=MIN_CONTOUR_AREA):
     if M["m00"] == 0:
         return None
 
-    cX_roi = int(M["m10"] / M["m00"])
-    cY_roi = int(M["m01"] / M["m00"])
+    cX = int(M["m10"] / M["m00"])
+    cY = int(M["m01"] / M["m00"])
     x, y, w, h = cv2.boundingRect(c)
-    return cX_roi, cY_roi, x, y, w, h
+    return cX, cY, x, y, w, h
 
-
-def draw_detection(frame, x, y, w, h, cX_global, cY_global, label):
-    # Gambar bounding box, titik tengah, dan label pada objek yang terdeteksi.
-    cv2.rectangle(frame, (x + ROI_X, y + ROI_Y), (x + w + ROI_X, y + h + ROI_Y), (0, 255, 0), 2)
-    cv2.circle(frame, (cX_global, cY_global), 5, (255, 255, 255), -1)
-    cv2.putText(frame, label, (cX_global - 30, cY_global - 20),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
-
+def draw_detection(frame, x, y, w, h, cX, cY, label):
+    cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
+    cv2.circle(frame, (cX, cY), 5, (255, 255, 255), -1)
+    cv2.putText(frame, label, (cX - 30, cY - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
 
 def cleanup(cap):
     # Membersihkan koneksi peripheral, kamera, dan mengamankan conveyor belt."""

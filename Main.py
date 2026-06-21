@@ -3,7 +3,7 @@ import numpy as np
 import sys
 import argparse
 from Actuator import start_conveyor, stop_conveyor, arm_move, connect_dobot
-from Computer_Vision import setup_camera, draw_roi, cleanup, detect_largest_object, draw_detection
+from Computer_Vision import setup_camera, draw_roi, cleanup, detect_largest_object, draw_detection, is_inside_roi
 from Computer_Vision import ROI_X, ROI_Y, ROI_W, ROI_H, COLOR_RANGES
 
 # ==========================================
@@ -64,8 +64,8 @@ def run_manual(target_col, target_row):
                 break
 
             draw_roi(frame, "Area Deteksi (ROI)")
-            roi_frame = frame[ROI_Y:ROI_Y + ROI_H, ROI_X:ROI_X + ROI_W]
-            hsv = cv2.cvtColor(roi_frame, cv2.COLOR_BGR2HSV)
+            
+            hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
 
             for color_name, ranges in COLOR_RANGES.items():
                 if object_found:
@@ -75,19 +75,21 @@ def run_manual(target_col, target_row):
                 if hasil is None:
                     continue
 
-                cX_roi, cY_roi, x, y, w, h = hasil
-                cX_global = cX_roi + ROI_X
-                cY_global = cY_roi + ROI_Y
+                cX, cY, x, y, w, h = hasil
+
+                if not is_inside_roi(cX, cY):
+                    continue   # objek terdeteksi & dilacak, tapi belum masuk ROI -> jangan ganggu conveyor/arm
 
                 stop_conveyor()
+                object_found = True   # (atau object_detected_in_this_frame = True di run_auto)
                 object_found = True
 
-                draw_detection(frame, x, y, w, h, cX_global, cY_global, f"{color_name} Center")
+                draw_detection(frame, x, y, w, h, cX, cY, f"{color_name} Center")
                 cv2.imshow("Camera Feed", frame)
                 cv2.waitKey(1)
 
-                print(f"[AKSI] Robotic arm bergerak ke ({cX_global}, {cY_global}) untuk mengambil objek {color_name}")
-                arm_move(cX_global, cY_global, color_name, target_col, target_row)
+                print(f"[AKSI] Robotic arm bergerak ke ({cX}, {cY}) untuk mengambil objek {color_name}")
+                arm_move(cX, cY, color_name, target_col, target_row)
                 print(f"[AKSI] Selesai mengambil {color_name}.")
                 break
 
@@ -132,8 +134,8 @@ def run_auto(misi_aktif):
                 break
 
             draw_roi(frame, f"Area Deteksi Otomatis ({misi_selesai}/{total_misi})")
-            roi_frame = frame[ROI_Y:ROI_Y + ROI_H, ROI_X:ROI_X + ROI_W]
-            hsv = cv2.cvtColor(roi_frame, cv2.COLOR_BGR2HSV)
+            
+            hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
 
             object_detected_in_this_frame = False
 
